@@ -43,6 +43,12 @@ pipeline {
           docker run -d --name mysql --network app-net \
             -e MYSQL_ROOT_PASSWORD=root -e MYSQL_DATABASE=test_db \
             -p 3306:3306 mysql:8.0
+          echo "Waiting for MySQL..."
+          for i in $(seq 1 60); do
+            docker exec mysql mysqladmin ping -h 127.0.0.1 -uroot -proot --silent && break
+            sleep 2
+          done
+          sleep 5
         '''
       }
     }
@@ -64,7 +70,7 @@ pipeline {
 
     stage('Verification') {
       steps {
-        sh 'sleep 30'
+        sh 'sleep 20'
         sh 'docker ps'
         sh 'docker logs backend-app'
       }
