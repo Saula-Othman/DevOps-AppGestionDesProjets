@@ -1,0 +1,50 @@
+pipeline {
+  agent any
+  tools { maven 'M2_HOME'; jdk 'JAVA_HOME' }
+
+  stages {
+    stage('GIT') {
+      steps {
+        git branch: 'main', url: 'https://github.com/Saula-Othman/DevOps-AppGestionDesProjets.git'
+      }
+    }
+    stage('Build') {
+      steps { dir('backend') { sh 'mvn clean compile' } }
+    }
+    stage('Tests') {
+      steps { dir('backend') { sh 'mvn test' } }
+    }
+    stage('SonarQube') {
+      steps {
+        dir('backend') {
+          withSonarQubeEnv('SonarQube') {
+            sh 'mvn org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -Dsonar.projectKey=spring-boot-devops -Dsonar.projectName=spring-boot-devops'
+          }
+        }
+      }
+    }
+    stage('Quality Gate') {
+      steps {
+        dir('backend') {
+          withSonarQubeEnv('SonarQube') {
+            sh '''
+              URL=$(grep ceTaskUrl target/sonar/report-task.txt | cut -d= -f2-)
+              for i in $(seq 1 40); do
+                S=$(curl -s -u $SONAR_AUTH_TOKEN: "$URL" | grep -o '"status":"[A-Z_]*"' | head -1)
+                echo "Analysis task: $S"
+                case "$S" in *SUCCESS*) break;; *FAILED*|*CANCELED*) exit 1;; esac
+                sleep 3
+              done
+              R=$(curl -s -u $SONAR_AUTH_TOKEN: "$SONAR_HOST_URL/api/qualitygates/project_status?projectKey=spring-boot-devops" | grep -o '"status":"[A-Z]*"' | head -1)
+              echo "Quality Gate: $R"
+              case "$R" in *OK*) ;; *) echo "Quality Gate FAILED"; exit 1;; esac
+            '''
+          }
+        }
+      }
+    }
+    stage('Package') {
+      steps { dir('backend') { sh 'mvn package -DskipTests' } }
+    }
+  }
+}
