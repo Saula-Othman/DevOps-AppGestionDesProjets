@@ -95,7 +95,7 @@ pipeline {
         dir('backend') {
           sh '''
             docker rm -f mysql backend-app backend || true
-            docker-compose up -d || docker compose up -d
+            docker compose up -d
           '''
         }
       }
@@ -106,6 +106,7 @@ pipeline {
         sh 'sleep 40'
         sh 'docker ps'
         sh 'docker logs backend'
+        sh 'docker logs mysql'
         sh 'curl -s http://localhost:8081/entreprise/all'
       }
     }
